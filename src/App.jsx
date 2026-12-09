@@ -131,6 +131,7 @@ function App() {
   const [visibleCharts, setVisibleCharts] = useState({ s: true, v: false, a: false });
   const [pendingMeasurement, setPendingMeasurement] = useState(null);
   const [containerWidth, setContainerWidth] = useState(800);
+  const [initialSpeedMode, setInitialSpeedMode] = useState('nonzero');
 
   const containerRef = useRef(null);
   const animRef = useRef(null);
@@ -165,13 +166,13 @@ function App() {
 
   const carWidth = containerWidth < 540 ? 96 : containerWidth < 820 ? 112 : 132;
 
-  const generatePhysics = (simDuration) => {
-    const baseA = (2 * (TOTAL_DISTANCE_M - INITIAL_SPEED_MPS * simDuration)) / (simDuration * simDuration);
+  const generatePhysics = (simDuration, startSpeed) => {
+    const baseA = (2 * (TOTAL_DISTANCE_M - startSpeed * simDuration)) / (simDuration * simDuration);
     let currentX = 0;
-    let currentV = INITIAL_SPEED_MPS;
+    let currentV = startSpeed;
     const data = [];
     
-    data.push({ t: 0, x: 0, v: INITIAL_SPEED_MPS, a: 0 });
+    data.push({ t: 0, x: 0, v: startSpeed, a: 0 });
     
     for (let t = MEASUREMENT_STEP; t <= simDuration; t += MEASUREMENT_STEP) {
       const fluctuation = 1 + (Math.random() * 0.2 - 0.1); 
@@ -199,9 +200,10 @@ function App() {
   const startSimulation = () => {
     const possibleTimes = [14, 16, 18, 20];
     const newMaxTime = possibleTimes[Math.floor(Math.random() * possibleTimes.length)];
+    const startSpeed = initialSpeedMode === 'zero' ? 0 : INITIAL_SPEED_MPS;
     setMaxTime(newMaxTime);
     
-    generatePhysics(newMaxTime);
+    generatePhysics(newMaxTime, startSpeed);
     setPhase('simulation');
     setCurrentTime(0);
     setActiveTab('simulation');
@@ -216,7 +218,14 @@ function App() {
       if (simTime >= newMaxTime) {
         setCurrentTime(newMaxTime);
         setPhase('measurement');
-        setMeasurements([{ step: 0, time: 0, stepDistance: 0, measuredDistance: 0, speed: null, speedIncrement: null }]);
+        setMeasurements([{
+          step: 0,
+          time: 0,
+          stepDistance: 0,
+          measuredDistance: 0,
+          speed: initialSpeedMode === 'zero' ? 0 : null,
+          speedIncrement: null
+        }]);
         setMeasurementStepIndex(1);
       } else {
         setCurrentTime(simTime);
@@ -300,7 +309,7 @@ function App() {
 
   const chartData = measurements.map((m, i) => {
     let a = null;
-    if (i >= 2 && m.speed !== null && measurements[i - 1].speed !== null) {
+    if (i >= 1 && m.speed !== null && measurements[i - 1].speed !== null) {
       const prev = measurements[i - 1];
       const dv = m.speed - prev.speed;
       const dt = m.time - prev.time;
@@ -348,6 +357,30 @@ function App() {
                     : `${phase === 'setup' ? '0' : maxTime} s / ${maxTime} s`
                 }
               </span>
+            </div>
+
+            <div className="speed-mode-group">
+              <span className="control-label">Počáteční rychlost:</span>
+              <div className="speed-mode-buttons" role="group" aria-label="Počáteční rychlost">
+                <button
+                  type="button"
+                  className={`btn btn-mode ${initialSpeedMode === 'zero' ? 'active' : ''}`}
+                  onClick={() => setInitialSpeedMode('zero')}
+                  disabled={phase !== 'setup'}
+                  aria-pressed={initialSpeedMode === 'zero'}
+                >
+                  v = 0
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-mode ${initialSpeedMode === 'nonzero' ? 'active' : ''}`}
+                  onClick={() => setInitialSpeedMode('nonzero')}
+                  disabled={phase !== 'setup'}
+                  aria-pressed={initialSpeedMode === 'nonzero'}
+                >
+                  v &gt; 0
+                </button>
+              </div>
             </div>
 
             <div className="control-actions">
@@ -579,12 +612,12 @@ function App() {
               <tr className="table-row-speed">
                 <th>Rychlost [m/s]</th>
                 {physicsData.length > 0 ? physicsData.map((d, i) => {
-                  if (i === 0) return <td key={`v-${i}`}>-</td>;
+                  if (i === 0) return <td key={`v-${i}`}>{initialSpeedMode === 'zero' ? '0.0' : '-'}</td>;
                   const m = measurements.find(meas => meas.step === i);
                   return <td key={`v-${i}`}>{m && m.speed !== null ? m.speed.toFixed(2) : '-'}</td>;
                 }) : (
                   <>
-                    <td>-</td>
+                    <td>{initialSpeedMode === 'zero' ? '0.0' : '-'}</td>
                     {[2, 4, 6, 8, 10].map(i => <td key={`v0-${i}`}>-</td>)}
                     <td>-</td>
                   </>
