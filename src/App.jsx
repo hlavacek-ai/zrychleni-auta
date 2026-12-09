@@ -7,6 +7,7 @@ import {
 
 const MEASUREMENT_STEP = 2; 
 const TOTAL_DISTANCE_M = 100; 
+const INITIAL_SPEED_MPS = 2.5;
 const CAR_IMG_SRC = `${import.meta.env.BASE_URL}car.png`;
 
 function MeasurementOverlay({ containerWidth, carWidth, onChange }) {
@@ -165,12 +166,12 @@ function App() {
   const carWidth = containerWidth < 540 ? 96 : containerWidth < 820 ? 112 : 132;
 
   const generatePhysics = (simDuration) => {
-    const baseA = (2 * TOTAL_DISTANCE_M) / (simDuration * simDuration);
+    const baseA = (2 * (TOTAL_DISTANCE_M - INITIAL_SPEED_MPS * simDuration)) / (simDuration * simDuration);
     let currentX = 0;
-    let currentV = 0;
+    let currentV = INITIAL_SPEED_MPS;
     const data = [];
     
-    data.push({ t: 0, x: 0, v: 0, a: 0 });
+    data.push({ t: 0, x: 0, v: INITIAL_SPEED_MPS, a: 0 });
     
     for (let t = MEASUREMENT_STEP; t <= simDuration; t += MEASUREMENT_STEP) {
       const fluctuation = 1 + (Math.random() * 0.2 - 0.1); 
@@ -215,7 +216,7 @@ function App() {
       if (simTime >= newMaxTime) {
         setCurrentTime(newMaxTime);
         setPhase('measurement');
-        setMeasurements([{ step: 0, time: 0, stepDistance: 0, measuredDistance: 0, speed: 0, speedIncrement: 0 }]);
+        setMeasurements([{ step: 0, time: 0, stepDistance: 0, measuredDistance: 0, speed: null, speedIncrement: null }]);
         setMeasurementStepIndex(1);
       } else {
         setCurrentTime(simTime);
@@ -260,7 +261,7 @@ function App() {
     const currentTotalDistance = prevMeasured.measuredDistance + measuredValueInMeters;
     const dt = stepData.t - prevMeasured.time;
     const speed = measuredValueInMeters / dt;
-    const speedIncrement = speed - prevMeasured.speed;
+    const speedIncrement = prevMeasured.speed !== null ? speed - prevMeasured.speed : null;
     
     const newMeasurement = {
       step: measurementStepIndex,
@@ -299,8 +300,8 @@ function App() {
 
   const chartData = measurements.map((m, i) => {
     let a = null;
-    if (i >= 1) {
-      const prev = measurements[i-1];
+    if (i >= 2 && m.speed !== null && measurements[i - 1].speed !== null) {
+      const prev = measurements[i - 1];
       const dv = m.speed - prev.speed;
       const dt = m.time - prev.time;
       a = dt > 0 ? dv / dt : 0;
@@ -319,7 +320,7 @@ function App() {
         <div className="panel-card panel-header">
           <h1 className="panel-title">Pohyb auta</h1>
           <p className="help-text">
-            Simulace pro výuku kinematiky na gymnáziu. Sledujte pohyb auta a odměřte jeho dráhu.
+            Simulace pro výuku kinematiky. Sledujte pohyb auta a odměřte jeho dráhu.
           </p>
         </div>
 
@@ -578,12 +579,12 @@ function App() {
               <tr className="table-row-speed">
                 <th>Rychlost [m/s]</th>
                 {physicsData.length > 0 ? physicsData.map((d, i) => {
-                  if (i === 0) return <td key={`v-${i}`}>0.0</td>;
+                  if (i === 0) return <td key={`v-${i}`}>-</td>;
                   const m = measurements.find(meas => meas.step === i);
-                  return <td key={`v-${i}`}>{m ? m.speed.toFixed(2) : '-'}</td>;
+                  return <td key={`v-${i}`}>{m && m.speed !== null ? m.speed.toFixed(2) : '-'}</td>;
                 }) : (
                   <>
-                    <td>0.0</td>
+                    <td>-</td>
                     {[2, 4, 6, 8, 10].map(i => <td key={`v0-${i}`}>-</td>)}
                     <td>-</td>
                   </>
@@ -594,7 +595,7 @@ function App() {
                 {physicsData.length > 0 ? physicsData.map((d, i) => {
                   if (i === 0) return <td key={`sv-${i}`}>-</td>;
                   const m = measurements.find(meas => meas.step === i);
-                  return <td key={`sv-${i}`}>{m ? m.speedIncrement.toFixed(2) : '-'}</td>;
+                  return <td key={`sv-${i}`}>{m && m.speedIncrement !== null ? m.speedIncrement.toFixed(2) : '-'}</td>;
                 }) : (
                   <>
                     <td>-</td>
